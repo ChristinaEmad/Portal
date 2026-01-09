@@ -1,0 +1,10 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="API Contract Tests">
+    
+    
+    <test name="Contract Test Suite">
+        <packages>
+            <package name="api.contract.*"/>
+        </packages>
+    </test>
+</suite> 

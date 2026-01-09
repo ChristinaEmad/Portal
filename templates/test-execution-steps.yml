@@ -1,0 +1,102 @@
+# Test Execution Steps Template
+# Reusable template for running test suites across different environments
+
+parameters:
+  - name: environment
+    type: string
+    default: 'dev'
+  - name: suite
+    type: string
+    default: 'api'
+  - name: language
+    type: string
+    default: 'EN'
+  - name: browserType
+    type: string
+    default: 'chrome'
+  - name: isSmoke
+    type: boolean
+    default: false
+
+steps:
+  - download: current
+    artifact: 'build-artifacts'
+    
+  - task: JavaToolInstaller@0
+    displayName: 'Install Java JDK 21'
+    inputs:
+      versionSpec: '21'
+      jdkArchitectureOption: 'x64'
+      jdkSourceOption: 'PreInstalled'
+      
+  - task: Cache@2
+    displayName: 'Cache Maven Dependencies'
+    inputs:
+      key: 'maven | "$(Agent.OS)" | pom.xml'
+      restoreKeys: |
+        maven | "$(Agent.OS)"
+        maven
+      path: $(MAVEN_CACHE_FOLDER)
+
+  - script: |
+      echo "🚀 Starting ${{ parameters.suite }} tests"
+      echo "Environment: ${{ parameters.environment }}"
+      echo "Language: ${{ parameters.language }}"
+      echo "Browser: ${{ parameters.browserType }}"
+      
+      # Set environment variables
+      export BROWSER_TYPE=${{ parameters.browserType }}
+      export TEST_ENVIRONMENT=${{ parameters.environment }}
+      export TEST_LANGUAGE=${{ parameters.language }}
+      
+      # Create target directories
+      mkdir -p target/screenshots target/surefire-reports
+      
+      # Run tests using the test script
+      chmod +x run-tests.sh
+      ./run-tests.sh ${{ parameters.environment }} ${{ parameters.suite }} ${{ parameters.language }}
+      
+    displayName: 'Execute ${{ parameters.suite }} Tests - ${{ parameters.environment }} (${{ parameters.language }})'
+    env:
+      MAVEN_OPTS: $(MAVEN_OPTS)
+    continueOnError: true
+
+  - task: PublishTestResults@2
+    displayName: 'Publish Test Results'
+    condition: always()
+    inputs:
+      testResultsFormat: 'JUnit'
+      testResultsFiles: '**/target/surefire-reports/TEST-*.xml'
+      searchFolder: '$(System.DefaultWorkingDirectory)'
+      mergeTestResults: false
+      testRunTitle: '${{ parameters.suite }} Tests - ${{ parameters.environment }} (${{ parameters.language }})'
+      failTaskOnFailedTests: false
+
+  - task: PublishPipelineArtifact@1
+    displayName: 'Publish Test Results Artifacts'
+    condition: always()
+    inputs:
+      targetPath: 'target/surefire-reports'
+      artifact: 'test-results-${{ parameters.suite }}-${{ parameters.environment }}-${{ parameters.language }}'
+
+  - task: PublishPipelineArtifact@1
+    displayName: 'Publish Screenshots'
+    condition: always()
+    inputs:
+      targetPath: 'target/screenshots'
+      artifact: 'screenshots-${{ parameters.suite }}-${{ parameters.environment }}-${{ parameters.language }}'
+
+  - script: |
+      echo "📊 Test Summary for ${{ parameters.suite }} - ${{ parameters.environment }} (${{ parameters.language }})"
+      echo "Screenshots: target/screenshots/"
+      echo "Test Reports: target/surefire-reports/"
+      
+      # Display test result summary if available
+      if [ -d "target/surefire-reports" ] && [ "$(ls -A target/surefire-reports)" ]; then
+        echo "✅ Test results published successfully"
+      else
+        echo "⚠️ No test results found"
+      fi
+      
+    displayName: 'Test Execution Summary'
+    condition: always() 

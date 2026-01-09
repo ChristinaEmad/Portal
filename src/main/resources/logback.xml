@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <property name="LOG_PATH" value="target/logs"/>
+    <property name="LOG_PATTERN" value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"/>
+    <property name="REPORTPORTAL_PATTERN" value="%d{HH:mm:ss.SSS} [%t] %-5level - %msg%n"/>
+
+    <!-- Console Appender -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+        </encoder>
+    </appender>
+
+    <!-- File Appender -->
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/test-execution.log</file>
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+        </encoder>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/archived/test-execution.%d{yyyy-MM-dd}.log</fileNamePattern>
+            <maxHistory>30</maxHistory>
+            <totalSizeCap>3GB</totalSizeCap>
+        </rollingPolicy>
+    </appender>
+
+    <!-- ReportPortal Appender for Enhanced Integration -->
+    <appender name="REPORTPORTAL" class="com.epam.reportportal.logback.appender.ReportPortalAppender">
+        <encoder>
+            <pattern>${REPORTPORTAL_PATTERN}</pattern>
+        </encoder>
+        <!-- Enhanced filtering for ReportPortal -->
+        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+            <level>INFO</level>
+        </filter>
+    </appender>
+
+    <!-- Root Logger with Enhanced Configuration -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+        <appender-ref ref="REPORTPORTAL"/>
+    </root>
+
+    <!-- Enhanced Package-specific Logging -->
+    <logger name="utils" level="DEBUG" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+        <appender-ref ref="REPORTPORTAL"/>
+    </logger>
+    
+    <!-- ReportPortal Integration Loggers -->
+    <logger name="utils.reporting" level="DEBUG" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+        <appender-ref ref="REPORTPORTAL"/>
+    </logger>
+    
+    <!-- Consolidated ReportPortal Integration Logging -->
+    <logger name="utils.reporting.ReportPortalIntegration" level="INFO" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+        <appender-ref ref="REPORTPORTAL"/>
+    </logger>
+
+    <!-- Existing Package-specific Logging -->
+    <logger name="org.testng" level="INFO"/>
+    <logger name="org.seleniumhq.selenium" level="WARN"/>
+    <logger name="io.appium" level="WARN"/>
+    
+    <!-- ReportPortal Client Logging -->
+    <logger name="com.epam.reportportal" level="WARN"/>
+    <logger name="com.epam.ta.reportportal" level="WARN"/>
+    
+    <!-- Reduce noise from HTTP clients -->
+    <logger name="org.apache.http" level="WARN"/>
+    <logger name="io.restassured" level="INFO"/>
+</configuration> 

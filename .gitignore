@@ -1,0 +1,51 @@
+# IDE files
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# Build directories
+target/
+build/
+out/
+
+# Logs
+logs/
+*.log
+
+# Environment-specific files
+src/main/resources/config/secrets.properties
+*.env
+.env*
+
+# Test output
+test-output/
+allure-results/
+extent-reports/
+
+# OS-specific files
+.DS_Store
+Thumbs.db
+
+# Package files
+*.jar
+*.war
+*.ear
+*.zip
+*.tar.gz
+*.rar
+*.apk
+
+# Maven
+.mvn/
+mvnw
+mvnw.cmd
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+dependency-reduced-pom.xml
+buildNumber.properties

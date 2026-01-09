@@ -1,0 +1,11 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="Web Tests">
+
+    
+
+    <test name="Web Test Suite">
+        <packages>
+            <package name="ui.*"/>
+        </packages>
+    </test>
+</suite> 

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="Master Test Suite">
+    
+    <test name="Mobile Test Suite">
+        <packages>
+            <package name="mobile.*"/>
+        </packages>
+    </test>
+    <test name="API Test Suite">
+        <packages>
+            <package name="api.normalTests.*"/>
+        </packages>
+    </test>
+    <test name="Web Test Suite">
+        <packages>
+            <package name="ui.*"/>
+        </packages>
+    </test>
+    <test name="Contract Test Suite">
+        <packages>
+            <package name="api.contract.*"/>
+        </packages>
+    </test>
+</suite> 

@@ -1,0 +1,183 @@
+# Mobile Test Execution Steps Template
+# Specialized template for mobile testing with Android emulator setup
+
+parameters:
+  - name: environment
+    type: string
+    default: 'staging'
+  - name: language
+    type: string
+    default: 'EN'
+  - name: emulatorApi
+    type: string
+    default: '34'
+
+steps:
+  - download: current
+    artifact: 'build-artifacts'
+    
+  - task: JavaToolInstaller@0
+    displayName: 'Install Java JDK 21'
+    inputs:
+      versionSpec: '21'
+      jdkArchitectureOption: 'x64'
+      jdkSourceOption: 'PreInstalled'
+
+  - task: Cache@2
+    displayName: 'Cache Maven Dependencies'
+    inputs:
+      key: 'maven | "$(Agent.OS)" | pom.xml'
+      restoreKeys: |
+        maven | "$(Agent.OS)"
+        maven
+      path: $(MAVEN_CACHE_FOLDER)
+
+  # macOS specific Android SDK setup
+  - script: |
+      echo "🤖 Setting up Android SDK for macOS"
+      
+      # Install Android SDK command line tools
+      brew install --cask android-commandlinetools
+      
+      # Set environment variables
+      export ANDROID_HOME=$HOME/Library/Android/sdk
+      export ANDROID_SDK_ROOT=$ANDROID_HOME
+      export PATH=$PATH:$ANDROID_HOME/emulator
+      export PATH=$PATH:$ANDROID_HOME/tools
+      export PATH=$PATH:$ANDROID_HOME/tools/bin
+      export PATH=$PATH:$ANDROID_HOME/platform-tools
+      
+      # Accept licenses
+      yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses
+      
+      # Install required packages
+      $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-${{ parameters.emulatorApi }}" "emulator" "system-images;android-${{ parameters.emulatorApi }};google_apis;x86_64"
+      
+      # Set environment variables for Azure DevOps
+      echo "##vso[task.setvariable variable=ANDROID_HOME]$ANDROID_HOME"
+      echo "##vso[task.setvariable variable=ANDROID_SDK_ROOT]$ANDROID_SDK_ROOT"
+      echo "##vso[task.prependpath]$ANDROID_HOME/emulator"
+      echo "##vso[task.prependpath]$ANDROID_HOME/tools"
+      echo "##vso[task.prependpath]$ANDROID_HOME/platform-tools"
+      
+    displayName: 'Setup Android SDK'
+    condition: eq(variables['Agent.OS'], 'Darwin')
+
+  # Create and start Android emulator
+  - script: |
+      echo "📱 Creating and starting Android emulator"
+      
+      # Create AVD
+      echo "no" | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd \
+        --force \
+        --name test_emulator_api${{ parameters.emulatorApi }} \
+        --package "system-images;android-${{ parameters.emulatorApi }};google_apis;x86_64" \
+        --tag "google_apis" \
+        --abi "x86_64"
+      
+      # Start emulator in background
+      echo "🚀 Starting emulator..."
+      $ANDROID_HOME/emulator/emulator -avd test_emulator_api${{ parameters.emulatorApi }} \
+        -no-window \
+        -no-snapshot \
+        -no-audio \
+        -no-boot-anim \
+        -camera-back none \
+        -camera-front none \
+        -qemu -m 2048 &
+      
+      # Wait for emulator to boot
+      echo "⏳ Waiting for emulator to boot..."
+      $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [[ -z $(getprop sys.boot_completed | tr -d '"'"'\r'"'"') ]]; do sleep 1; done; input keyevent 82'
+      
+      echo "✅ Emulator is ready!"
+      
+    displayName: 'Create and Start Android Emulator'
+    timeoutInMinutes: 15
+
+  # Install Node.js and Appium
+  - task: NodeTool@0
+    displayName: 'Install Node.js'
+    inputs:
+      versionSpec: '18.x'
+
+  - script: |
+      echo "📦 Installing Appium"
+      npm install -g appium@next
+      appium driver install uiautomator2
+      
+      # Start Appium server
+      echo "🚀 Starting Appium server..."
+      appium server --address 0.0.0.0 --port 4723 --relaxed-security --allow-insecure chromedriver_autodownload &
+      
+      # Wait for Appium to start
+      sleep 10
+      
+      echo "✅ Appium server started!"
+      
+    displayName: 'Install and Start Appium'
+
+  # Run mobile tests
+  - script: |
+      echo "🧪 Starting mobile tests"
+      echo "Environment: ${{ parameters.environment }}"
+      echo "Language: ${{ parameters.language }}"
+      
+      # Set environment variables
+      export TEST_ENVIRONMENT=${{ parameters.environment }}
+      export TEST_LANGUAGE=${{ parameters.language }}
+      export APPIUM_SERVER_URL="http://127.0.0.1:4723"
+      
+      # Create target directories
+      mkdir -p target/screenshots target/surefire-reports
+      
+      # Run mobile tests
+      chmod +x run-tests.sh
+      ./run-tests.sh ${{ parameters.environment }} mobile ${{ parameters.language }}
+      
+    displayName: 'Execute Mobile Tests - ${{ parameters.environment }} (${{ parameters.language }})'
+    env:
+      MAVEN_OPTS: $(MAVEN_OPTS)
+    continueOnError: true
+    timeoutInMinutes: 30
+
+  # Publish results
+  - task: PublishTestResults@2
+    displayName: 'Publish Mobile Test Results'
+    condition: always()
+    inputs:
+      testResultsFormat: 'JUnit'
+      testResultsFiles: '**/target/surefire-reports/TEST-*.xml'
+      searchFolder: '$(System.DefaultWorkingDirectory)'
+      mergeTestResults: false
+      testRunTitle: 'Mobile Tests - ${{ parameters.environment }} (${{ parameters.language }})'
+      failTaskOnFailedTests: false
+
+  - task: PublishPipelineArtifact@1
+    displayName: 'Publish Mobile Screenshots'
+    condition: always()
+    inputs:
+      targetPath: 'target/screenshots'
+      artifact: 'mobile-screenshots-${{ parameters.environment }}-${{ parameters.language }}'
+
+  - task: PublishPipelineArtifact@1
+    displayName: 'Publish Mobile Test Results'
+    condition: always()
+    inputs:
+      targetPath: 'target/surefire-reports'
+      artifact: 'mobile-test-results-${{ parameters.environment }}-${{ parameters.language }}'
+
+  # Cleanup
+  - script: |
+      echo "🧹 Cleaning up mobile test environment"
+      
+      # Stop Appium
+      pkill -f appium || true
+      
+      # Stop emulator
+      $ANDROID_HOME/platform-tools/adb emu kill || true
+      
+      echo "✅ Cleanup completed"
+      
+    displayName: 'Cleanup Mobile Environment'
+    condition: always() 
